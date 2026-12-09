@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Stage, buildContactShadow } from './core/stage.js';
 import { Car } from './car/car.js';
 import { MODELS, MODEL_ORDER } from './models/index.js';
+import { fetchOutdoorAir } from './data/airquality.js';
 import { SPECS, HOTSPOTS } from './models/specs.js';
 import { UI } from './ui/ui.js';
 import * as geo from './car/geo.js';
@@ -177,7 +178,8 @@ export class App {
       this.state.mode = 'exterior';
       this.state.ranges = { xray: 0, cut: 0.5, explode: 0 };
       this.state.cutAxis = 'x';
-      this.state.air = { inside: 68, outside: 75, target: 12 }; // 模拟的车内 / 车外 PM2.5（μg/m³）
+      // 车内 PM2.5 随净化收敛（模拟）；车外 PM2.5 取实测（Open-Meteo），取不到时回退模拟并标注
+      this.state.air = { inside: 68, outside: 75, target: 12, city: def.air?.city || 'shanghai', real: null, error: '' };
       car.setLights('head', true);
       car.setLights('tail', true);
       car.setLights('lamp', !def.materials.lights?.lamp?.signal); // 转向灯平时熄灭
@@ -185,8 +187,10 @@ export class App {
       this._modelList(id);
       this.ui.setInfo(SPECS[id], def);
       this.ui.setControls(def, Object.keys(car.hinges));
+      if (def.wheels?.defaultVariant) this.car.setWheelStyle(def.wheels.defaultVariant);
       this.ui.setCutAxis('x');
       this.ui.setAir(this.state.air, def.air, false);
+      this.refreshAir(def.air?.city);
       // 先建视角表，再渲染视角栏，最后按真实布局求解取景——
       // 空视角栏与满视角栏高度不同，顺序反了会算错可用区域。
       this._buildViewList();
@@ -457,6 +461,27 @@ export class App {
       v.pos = [shift.x + s.dir[0] * D, shift.y + s.dir[1] * D, shift.z + s.dir[2] * D];
       v.target = [shift.x + s.target[0], shift.y + s.target[1], shift.z + s.target[2]];
     }
+    // 轮毂特写：固定机位，按实际轮心位置求解
+    for (const v of this.views) {
+      if (!v.wheel) continue;
+      const wh = car.wheels.find((x) => x.id === v.wheel);
+      if (!wh) continue;
+      const p = wh.group.position;
+      const out = Math.sign(p.z) || 1;
+      v.pos = [p.x + 0.46, p.y + 0.2, p.z + out * 1.12];
+      v.target = [p.x, p.y, p.z];
+    }
+    // 官方机位：复制对应基础机位的取景（官方只给机位名与可调分组，不含相机变换）
+    for (const v of this.views) {
+      if (!v.base) continue;
+      const src = this.views.find((x) => x.id === v.base);
+      if (!src) continue;
+      if (src.pos) v.pos = [...src.pos];
+      if (src.target) v.target = [...src.target];
+      v.eye = src.eye;
+      v.look = src.look;
+      v.interior = src.interior;
+    }
   }
 
   _buildViewList() {
@@ -488,6 +513,15 @@ export class App {
       ...(scr ? [{ id: 'screen', label: '中控屏', group: 'in', interior: true, ...scr }] : []),
       { id: 'wide', label: '全景', group: 'tech', hidden: true, pos: [D0 * 0.8, D0 * 0.5, -D0 * 0.9], target: [0, H * 1.05, 0] },
     );
+    // 内饰全景（官方机位 INTERIOR / STUD_INTERIOR）
+    this.views.push({ id: 'cabin', label: '内饰全景', group: 'in', hidden: true, interior: true, ...(c.cabin || { eye: [-1.0, 1.16, 0], look: [0.55, 0.86, 0] }) });
+    // 轮毂特写（官方机位 RIMCLOSEUP / STUD_WHEEL）：固定机位，按实际轮心求解
+    this.views.push({ id: 'wheelFL', label: '轮毂特写（前轴）', group: 'off', hidden: true, wheel: 'FL' });
+    this.views.push({ id: 'wheelRL', label: '轮毂特写（后轴）', group: 'off', hidden: true, wheel: 'RL' });
+    // 官方机位（配置器词典的 20 个 key）：进视角表但不进底部视角栏，由左栏「官方机位」页签调用
+    for (const [key, spec] of Object.entries(car.def.officialViews || {})) {
+      this.views.push({ id: 'off_' + key, label: spec.zh, group: 'off', hidden: true, offKey: key, base: spec.view });
+    }
     // 座舱范围（车内滚轮平移的边界、车内热点的判定）：车型给了就用车型的，否则按整车包围盒估算
     const cb = car.def.cabinBounds;
     this.cabinBounds = cb ? new THREE.Box3(new THREE.Vector3(cb[0], cb[1], cb[2]), new THREE.Vector3(cb[3], cb[4], cb[5])) : new THREE.Box3(new THREE.Vector3(b.min.x + 0.35, 0.45, b.min.z + 0.3), new THREE.Vector3(b.max.x - 0.6, H - 0.2, b.max.z - 0.3));
@@ -504,7 +538,8 @@ export class App {
       this.ui.setScreenFocus(false);
     }
     this.state.view = id;
-    this.ui.setActiveView(id);
+    // 官方机位跳转时，底部视角栏高亮它对应的基础机位
+    this.ui.setActiveView(v.base || id);
     const st = this.stage;
     st.stopFly();
     st.setInteriorMode(false);
@@ -696,8 +731,48 @@ export class App {
     const c = this.car?.def.colors.find((x) => x.id === id);
     if (!c) return;
     this.state.paint = id;
-    this.car.setPaint(c.hex, { matte: !!c.matte, livery: !!c.livery });
+    this.car.setPaint(c.hex, { matte: !!c.matte, livery: !!c.livery, metal: c.metal, rough: c.rough });
     this.ui.setActiveSwatch('paint', id);
+  }
+
+  /** 官方轮毂：3 款官方轮毂的质感差异化（社区模型只有一套轮毂几何）。 */
+  setWheel(id) {
+    const v = this.car?.def.wheels?.variants?.find((x) => x.id === id);
+    if (!v) return;
+    if (this.car.setWheelStyle(id)) this.state.wheel = id;
+  }
+
+  /** 官方机位：按配置器词典的机位 key 跳到对应取景。 */
+  goOfficialView(key) {
+    const m = this.car?.def.officialViews?.[key];
+    if (!m) return;
+    this.goView(m.view, 1.2);
+  }
+
+  /** 车外空气质量：切城市并重新取实测值。 */
+  setAirCity(id) {
+    this.refreshAir(id);
+  }
+
+  /**
+   * 拉取车外空气质量实测值（Open-Meteo Air Quality API，免费、无需 key、支持跨域）。
+   * 失败时保留模拟值并把原因显示在面板上，不静默假装是实测。
+   */
+  async refreshAir(cityId) {
+    const air = this.state.air;
+    if (cityId) air.city = cityId;
+    try {
+      const d = await fetchOutdoorAir(air.city);
+      air.real = d;
+      air.outside = Math.round(d.pm25);
+      // 车内初值按车外的 92% 估计（新车 / 滤芯状态），净化开启后再由动画收敛
+      if (!this.state.features?.air) air.inside = Math.round(d.pm25 * 0.92);
+      air.error = '';
+    } catch (e) {
+      air.real = null;
+      air.error = String((e && e.message) || e).slice(0, 40);
+    }
+    this.ui.setAir(air, this.car?.def.air, !!this.state.features?.air);
   }
 
   setInterior(id) {

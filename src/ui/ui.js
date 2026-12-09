@@ -1,5 +1,6 @@
 // 界面层：顶栏车型切换、左侧信息面板、右侧控制面板、底部视角栏、热点与字幕。
 import { OFFICIAL } from '../models/official.js';
+import { CITIES } from '../data/airquality.js';
 import { showNotice } from './notice.js';
 import { assetUrl } from '../core/assetbase.js';
 const ICON = {
@@ -18,6 +19,7 @@ export class UI {
     this.root = root;
     this.hotspots = [];
     this.card = null;
+    this._cities = CITIES;
     this._build();
     // 进站先弹版本公告：盖在加载遮罩之上，关掉即可上手体验
     this.notice = showNotice(this.root);
@@ -260,6 +262,32 @@ export class UI {
       (o.desc ? '<p>' + esc(o.desc) + '</p>' : '') +
       '<span>' + yuan(o.price) + (o.origin && o.origin !== o.price ? ' · 原价 ' + yuan(o.origin) : '') + '</span></div></div>';
     const offSec = (title, list) => '<div class="sub-title">' + title + '</div>' + (list || []).map(offCard).join('');
+    // 官方轮毂：车型配置里的 3 款 + 官方词典里的名称与价格
+    const wheelList = (def.wheels?.variants || []).map((v) => {
+      const o = (off.wheels || []).find((x) => x.name === v.name);
+      const price = o && o.price != null ? '¥' + o.price.toLocaleString('zh-CN') : '标配';
+      const hex = '#' + (v.rim?.color ?? 0x8d949b).toString(16).padStart(6, '0');
+      return '<div class="offitem wheel' + (v.id === def.wheels.defaultVariant ? ' on' : '') + '" data-act="wheel" data-arg="' + esc(v.id) + '">' +
+        '<i class="rimdot" style="background:' + hex + '"></i>' +
+        '<div><b>' + esc(v.name) + '</b>' +
+        '<p>' + esc(v.desc || '') + '</p>' +
+        '<span>' + price + '</span></div></div>';
+    }).join('');
+    // 官方机位：配置器词典里的 20 个机位 key（官方只给机位名与可调分组，不含相机变换）
+    const offViewList = (off.views || []).map((v) => {
+      const m = (def.officialViews || {})[v.key];
+      const gs = v.groups || [];
+      const g = gs.length ? gs.slice(0, 3).join(' / ') + (gs.length > 3 ? ' …' : '') : '';
+      return '<button class="offview" data-act="offview" data-arg="' + esc(v.key) + '">' +
+        '<b>' + esc(m ? m.zh : v.label) + '</b>' +
+        '<small>' + esc(v.label) + (g ? ' · 可调 ' + esc(g) : '') + '</small></button>';
+    }).join('');
+    const officialViewPane =
+      '<div class="tabpane" data-pane="offview">' +
+      '<div class="sub-title" style="margin-top:4px">官方机位（' + (off.views || []).length + '）</div>' +
+      '<div class="offviews">' + offViewList + '</div>' +
+      '<div class="source">机位名称与可调分组来自特斯拉官网配置器词典 InitialConfig.Compositor.views（' + esc(off.meta?.configVersion || '') + '）。官方未公开相机变换，页面里的取景由本工程自拟，相同机位 key 指向同一取景。</div>' +
+      '</div>';
     const officialPane =
       '<div class="tabpane" data-pane="official">' +
       '<div class="sub-title" style="margin-top:4px">官方在售版本</div>' +
@@ -288,6 +316,7 @@ export class UI {
         <button data-act="tab" data-arg="color">配色</button>
         <button data-act="tab" data-arg="point">亮点</button>
         <button data-act="tab" data-arg="official">官方配置</button>
+        <button data-act="tab" data-arg="offview">官方机位</button>
       </div>
       <div class="tabpane on" data-pane="param">
         <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
@@ -301,7 +330,9 @@ export class UI {
         <div class="swatches">${sw(def.colors, 'paint', def.defaultColor, off.colors)}</div>
         <div class="sub-title">内饰主题</div>
         <div class="swatches">${sw(themes, 'interior', def.defaultInterior, off.interiors)}</div>
-        <div class="hint">车漆名称与色值取自特斯拉官方色卡；3D 模型为 CC BY 4.0 的社区模型，非官方资产。</div>
+        <div class="sub-title">官方轮毂</div>
+        <div class="wheels">${wheelList}</div>
+        <div class="hint">车漆名称与色值取自特斯拉官方色卡；轮毂按官方 3 款做质感差异化（社区模型只有一套轮毂几何）。3D 模型为 CC BY 4.0 的社区模型，非官方资产。</div>
       </div>
       <div class="tabpane" data-pane="point">
         <ul class="bullets">${spec.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
@@ -309,6 +340,7 @@ export class UI {
       </div>
     `;
     this.el.info.insertAdjacentHTML('beforeend', officialPane);
+    this.el.info.insertAdjacentHTML('beforeend', officialViewPane);
   }
 
   // ───────── 控制面板 ─────────
@@ -369,8 +401,9 @@ export class UI {
           <div class="row"><span>车内 PM2.5</span><b id="aqIn">--</b><small>μg/m³</small></div>
           <div class="bar"><i id="aqInBar"></i></div>
           <div class="row"><span>车外 PM2.5</span><b id="aqOut">--</b><small>μg/m³</small></div>
+          <div class="citysw" id="aqCities"></div>
           <div class="tags" id="aqTags"></div>
-          <div class="note"><span>模拟数据 · 非实测</span><em id="aqState">未开启</em></div>
+          <div class="note"><span id="aqSource">模拟数据 · 非实测</span><em id="aqState">未开启</em></div>
         </div>
         <div class="legend" id="legend"></div>
         <div class="vitals">
@@ -397,7 +430,7 @@ export class UI {
     this.setMode('exterior');
   }
 
-  /** 座舱空气面板：车内 / 车外 PM2.5（模拟值）与该车型的净化配置。 */
+  /** 座舱空气面板：车内 / 车外 PM2.5（车外接实测，失败回退模拟）与该车型的净化配置。 */
   setAir(air, spec, on) {
     const el = this.el.ctl.querySelector('#airQ');
     if (!el) return;
@@ -413,6 +446,22 @@ export class UI {
     if (spec?.ion) tags.push('负离子');
     if (spec?.fragrance) tags.push('香氛');
     el.querySelector('#aqTags').innerHTML = tags.map((t) => `<span>${esc(t)}</span>`).join('');
+    // 城市切换（车外 PM2.5 取实测）
+    const cw = el.querySelector('#aqCities');
+    if (cw) {
+      cw.innerHTML = (this._cities || [])
+        .map((c) => `<button data-act="aircity" data-arg="${esc(c.id)}" class="${c.id === air.city ? 'on' : ''}">${esc(c.name)}</button>`)
+        .join('');
+    }
+    const src = el.querySelector('#aqSource');
+    if (src) {
+      const raw = String((air.real && air.real.time) || '').replace('T', ' ');
+      src.textContent = air.real
+        ? `实测 · ${air.real.cityName} · ${raw.slice(11, 16)} · Open-Meteo`
+        : `模拟数据 · 非实测${air.error ? '（' + air.error + '）' : ''}`;
+      src.title = air.real ? `${air.real.source} · ${raw} · PM10 ${air.real.pm10 ?? '--'} μg/m³ · 欧洲空气质量指数 ${air.real.aqi ?? '--'}` : '车外 PM2.5 取不到实测值，当前为模拟值';
+      src.classList.toggle('real', !!air.real);
+    }
   }
 
   /** 图例：当前开启的传感器 / 座舱空气部件。 */
@@ -576,6 +625,9 @@ export class UI {
       case 'mode': app.setMode(arg); break;
       case 'cutAxis': app.setCutAxis(arg); break;
       case 'view': app.goView(arg); break;
+      case 'offview': app.goOfficialView(arg); break;
+      case 'wheel': app.setWheel(arg); this._select('.wheels', el); break;
+      case 'aircity': app.setAirCity(arg); break;
       default: break;
     }
   }

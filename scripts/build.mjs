@@ -35,6 +35,7 @@ html = html.replace('<script type="module" src="./src/main.js"></script>', '<scr
 if (html.includes('importmap') || html.includes('src/main.js')) throw new Error('index.html 改写失败');
 await writeFile(join(dist, 'index.html'), html);
 await cp(join(root, 'src/styles.css'), join(dist, 'styles.css'));
+await writeFile(join(dist, '.nojekyll'), ''); // GitHub Pages：关掉 Jekyll 处理
 
 // 3) Draco 解码器（GLB 里压缩过的网格要用）
 await cp(join(root, 'vendor/three/draco'), join(dist, 'vendor/three/draco'), { recursive: true });

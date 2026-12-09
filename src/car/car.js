@@ -449,8 +449,8 @@ export class Car {
       }
       m.color.set(hex).multiplyScalar(m.userData.gain ?? 1);
       if (opts.matte !== undefined) {
-        m.roughness = opts.matte ? 0.52 : this.def.paint?.roughness ?? 0.34;
-        m.metalness = opts.matte ? 0.35 : this.def.paint?.metalness ?? 0.62;
+        m.roughness = opts.matte ? 0.52 : opts.rough ?? this.def.paint?.roughness ?? 0.34;
+        m.metalness = opts.matte ? 0.35 : opts.metal ?? this.def.paint?.metalness ?? 0.62;
         m.clearcoat = opts.matte ? 0.25 : 1;
         m.clearcoatRoughness = opts.matte ? 0.5 : 0.035;
       }
@@ -999,6 +999,9 @@ export class Car {
     const discMat = new THREE.MeshStandardMaterial({ color: 0x8d9197, metalness: 1, roughness: 0.42 });
     const hatMat = new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.9, roughness: 0.5 });
     this._disposables.push(discMat, hatMat);
+    this._wheelHatMat = hatMat;
+    // 轮毂可换色的部件：着色标定得出 —— wheels.6 = 10 辐条轮毂面，wheels.1 = 中心盖
+    this._wheelParts = [];
     let width = 0;
     for (const id of ['FL', 'FR', 'RL', 'RR']) {
       const n = nodes[id];
@@ -1015,6 +1018,12 @@ export class Car {
       this.group.add(g);
       this.group.updateMatrixWorld(true);
       spin.attach(n);
+      // 记录轮毂面 / 中心盖，供官方轮毂样式切换时改材质
+      n.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const role = o.material.name === 'wheels.6' ? 'rim' : o.material.name === 'wheels.1' ? 'cap' : null;
+        if (role) this._wheelParts.push({ role, mesh: o });
+      });
       if (addDisc) {
         // 刹车盘（部分官方模型不含）
         const disc = new THREE.Mesh(new THREE.CylinderGeometry(discR, discR, 0.026, 56), discMat);
@@ -1033,6 +1042,37 @@ export class Car {
 
   setWheelSpin(angle) {
     for (const w of this.wheels) w.spin.rotation.z = -angle * w.side;
+  }
+
+  /**
+   * 官方轮毂样式：社区模型只有一套轮毂几何，这里按官方 3 款轮毂做「轮毂面 + 中心盖」差异化。
+   * 轮辋直径差（18 寸 / 19 寸）不做几何缩放——本模型的轮胎与轮毂面是同一套整体网格，
+   * 缩放轮毂面会让轮辋与胎壁错位、离地间隙失真，因此只做质感差异并在文案里标注英寸数。
+   */
+  setWheelStyle(id) {
+    const def = this.def;
+    const v = (def.wheels?.variants || []).find((x) => x.id === id);
+    if (!v || !this._wheelParts) return false;
+    for (const p of this._wheelParts) {
+      const spec = p.role === 'rim' ? v.rim : v.cap;
+      if (!spec) continue;
+      if (!p.mesh.userData.origMat) p.mesh.userData.origMat = p.mesh.material;
+      const src = p.mesh.userData.origMat;
+      const m = src.clone(); // 克隆后改色：保留原贴图，色相由 color 乘上去
+      m.name = src.name;
+      m.color.setHex(spec.color);
+      m.metalness = spec.metalness;
+      m.roughness = spec.roughness;
+      p.mesh.material = m;
+    }
+    if (this._wheelHatMat) {
+      const cap = v.cap || {};
+      this._wheelHatMat.color.setHex(cap.color ?? 0x2a2c30);
+      this._wheelHatMat.metalness = cap.metalness ?? 0.9;
+      this._wheelHatMat.roughness = cap.roughness ?? 0.5;
+    }
+    this.wheelStyle = id;
+    return true;
   }
 
   // ───────────────────────── 锚点 ─────────────────────────

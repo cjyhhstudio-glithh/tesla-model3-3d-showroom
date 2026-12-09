@@ -38,6 +38,42 @@ export const MODELS = {
       },
       disc: true,
       discRatio: 0.62,
+
+      // 官方 3 款轮毂（官方词典 WHEELS 组：$W38A / $W39C / $W39D）
+      // 3D 上社区模型只有一套轮毂几何，这里用「轮毂面材质 + 轮毂面直径 + 中心盖」做差异化：
+      //   rim  → 10 辐条轮毂面（材质 wheels.6，着色标定得出，直径 0.53 m）
+      //   cap  → 中心盖（材质 wheels.1，直径 0.139 m）
+      // 直径比例按 18 寸 / 19 寸轮辋口径比（457.2 / 482.6）折算，只缩放轮毂面，轮胎与车身不动。
+      variants: [
+        {
+          id: 'photon18',
+          name: '18 英寸光子轮毂',
+          inch: 18,
+          price: null,
+          desc: '官方配置器标为「包括」（标配）',
+          rim: { match: /^wheels\.6$/, color: 0xdfe3e7, metalness: 0.58, roughness: 0.33, scale: 0.947 },
+          cap: { match: /^wheels\.1$/, color: 0xc9ced3, metalness: 0.92, roughness: 0.25, scale: 0.947 },
+        },
+        {
+          id: 'turbine19',
+          name: '19 英寸曲速轮毂',
+          inch: 19,
+          price: null,
+          desc: '官方配置器标为「包括」（标配，19 Inch Perf）',
+          rim: { match: /^wheels\.6$/, color: 0x8d949b, metalness: 0.9, roughness: 0.29, scale: 1 },
+          cap: { match: /^wheels\.1$/, color: 0x2a2c30, metalness: 0.9, roughness: 0.5, scale: 1 },
+        },
+        {
+          id: 'novum19',
+          name: '19 英寸深色新星轮毂',
+          inch: 19,
+          price: 6000,
+          desc: '官方配置器标价 6,000 元',
+          rim: { match: /^wheels\.6$/, color: 0x2e3135, metalness: 0.44, roughness: 0.62, scale: 1 },
+          cap: { match: /^wheels\.1$/, color: 0x16181b, metalness: 0.36, roughness: 0.72, scale: 1 },
+        },
+      ],
+      defaultVariant: 'turbine19',
     },
 
     // 需要隐藏的节点（商标红线：本工程不使用特斯拉标识，模型内的「T」徽标一律不出现）
@@ -91,17 +127,19 @@ export const MODELS = {
 
     paint: { metalness: 0.58, roughness: 0.3 },
 
-    // 车漆取自特斯拉官方色卡（十六进制为官方页面取色近似值）
+    // 车漆：与官方词典 PAINT 组一一对应（id / 名称 / 价格见 src/models/official.js，
+    // 十六进制为官方色卡 PNG 采样近似值，非官方色号）。
+    // metal / rough：金属漆（快银、星空灰、海洋蓝）带金属闪粉，金属度更高；
+    // 素色漆（珍珠白、烈焰红、星钻黑）更实、更亮。
     colors: [
-      { id: 'ultrawhite', name: '珍珠白', hex: '#f2f4f5' },
-      { id: 'black', name: '黑色', hex: '#121416' },
-      { id: 'silver', name: '银灰', hex: '#b7bcc1' },
-      { id: 'stealthgrey', name: '深灰', hex: '#5c6065' },
-      { id: 'deepblue', name: '深海蓝', hex: '#1f3a6e' },
-      { id: 'redmulti', name: '烈焰红', hex: '#9d1b26' },
-      { id: 'iceblue', name: '冰河蓝', hex: '#9fb4c4' },
+      { id: 'stealthgrey', name: '星空灰', hex: '#313139', metal: 0.74, rough: 0.26 },
+      { id: 'quicksilver', name: '快银', hex: '#b8b8b8', metal: 0.88, rough: 0.21 },
+      { id: 'pearlwhite', name: '珍珠白（多涂层）', hex: '#ececec', metal: 0.32, rough: 0.15 },
+      { id: 'diamondblack', name: '星钻黑', hex: '#181818', metal: 0.44, rough: 0.17 },
+      { id: 'redmulti', name: '烈焰红', hex: '#980000', metal: 0.3, rough: 0.15 },
+      { id: 'marineblue', name: '海洋蓝', hex: '#082049', metal: 0.8, rough: 0.21 },
     ],
-    defaultColor: 'silver',
+    defaultColor: 'stealthgrey',
 
     interiorThemes: {
       black: { name: '黑色', seat: '#1b1d20', trim: '#1b1d20', ip: '#222428' },
@@ -127,6 +165,32 @@ export const MODELS = {
     // Model 3 无后排娱乐屏、无仪表屏
     screens: [{ id: 'center', type: 'center', anchor: 'centerScreen' }],
 
+    // 官方机位：配置器词典 InitialConfig.Compositor.views 的 20 个 key
+    // （官方只给机位 key / 英文标签 / 该机位可调的配置分组，**不含相机变换**，
+    //  所以下面的取景由本工程自拟，UI 与文档都会注明「机位名为官方，相机参数为本工程自拟」）
+    officialViews: {
+      STUD_3QTR: { zh: '3/4 前视', view: 'front34' },
+      FRONT34: { zh: '前 45°', view: 'front34' },
+      STUD_FRONT34: { zh: '前 45°（全配置）', view: 'front34' },
+      SIDE: { zh: '正侧视', view: 'side' },
+      STUD_SIDE: { zh: '正侧视（轮毂 / 涂装）', view: 'side' },
+      STUD_SIDEVIEW: { zh: '侧视（全配置）', view: 'side' },
+      REAR34: { zh: '后 45°', view: 'rear34' },
+      STUD_REAR34: { zh: '后 45°（全配置）', view: 'rear34' },
+      RIMCLOSEUP: { zh: '轮毂特写（前轴）', view: 'wheelFL' },
+      STUD_RIMCLOSEUP: { zh: '轮毂特写（前轴 · 全配置）', view: 'wheelFL' },
+      STUD_WHEEL: { zh: '车轮特写（后轴）', view: 'wheelRL' },
+      STUD_WHEEL_PERF: { zh: '车轮特写（后轴 · 性能版）', view: 'wheelRL' },
+      STUD_SEAT: { zh: '座椅视角', view: 'rearSeat' },
+      INTERIOR: { zh: '内饰全景', view: 'cabin' },
+      STUD_INTERIOR: { zh: '内饰全景（全配置）', view: 'cabin' },
+      INTERIOR_ROW1: { zh: '前排内饰', view: 'driver' },
+      INTERIOR_ROW2: { zh: '二排内饰', view: 'rearSeat' },
+      INTERIOR_ROW3: { zh: '三排内饰', view: 'rearSeat' },
+      STUD_DRIVER: { zh: '主驾视角', view: 'driver' },
+      STUD_REAR: { zh: '后视视角', view: 'rearSeat' },
+    },
+
     // 座舱传感器锚点（概念演示）
     health: {
       dms: [0.3, 1.02, -0.38],
@@ -149,6 +213,8 @@ export const MODELS = {
       rearVent: [-0.95, 0.55, 0],
       ret: [0.72, 0.5, 0.3], filter: [0.98, 0.78, 0.3], pm: [0.6, 0.9, 0.3],
       aqs: true, fragrance: false,
+      // 车外 PM2.5 默认取实测（Open-Meteo 空气质量 API，免费无需 key）；取不到时回退模拟值并标注
+      city: 'shanghai',
     },
 
     // 座舱范围 [x0, y0, z0, x1, y1, z1]：车内滚轮平移的边界
@@ -162,6 +228,8 @@ export const MODELS = {
     },
 
     cabin: {
+      // 内饰全景（官方机位 INTERIOR / STUD_INTERIOR 用）：从后排看向前排的广角机位
+      cabin: { eye: [-1.0, 1.16, 0], look: [0.55, 0.86, 0] },
       driver: { eye: [0.05, 1.08, -0.38], look: [0.62, 0.84, -0.1] },
       passenger: { eye: [0.05, 1.08, 0.38], look: [0.6, 0.84, 0.05] },
       rear: { eye: [-0.95, 1.06, 0], look: [0.45, 0.8, 0] },

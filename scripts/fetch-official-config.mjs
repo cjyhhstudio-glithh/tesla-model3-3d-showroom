@@ -45,6 +45,14 @@ const PAINT_HEX = {
   $PN00: { id: 'quicksilver', hex: '#b8b8b8' },
   $PB02: { id: 'marineblue', hex: '#082049' },
 };
+/**
+ * 官方轮毂选项 code → 本工程轮毂 id（与 src/models/index.js 的 wheels.variants 一一对应）
+ */
+const WHEEL_ID = {
+  $W38A: 'photon18', // 18 英寸光子轮毂
+  $W39C: 'turbine19', // 19 英寸曲速轮毂
+  $W39D: 'novum19', // 19 英寸深色新星轮毂
+};
 /** 内饰取色（同样来自官方色卡采样） */
 const INTERIOR_HEX = {
   $IPB11: '#202020',
@@ -123,7 +131,9 @@ async function main() {
       interiors.push({ name: o.name.replace(/（.*?版）/, ''), kind: 'pc', image: '', hex, price,
         desc: price ? '官方配置器标价 ' + price.toLocaleString('zh-CN') + ' 元' : '标配' });
     } else if (group === 'WHEELS') {
-      wheels.push({ name: o.name, kind: 'pc', image: '', price,
+      const inchM = /(\d+)\s*英寸/.exec(o.name);
+      wheels.push({ id: WHEEL_ID[code] || null, name: o.name, kind: 'pc', image: '', price,
+        inch: inchM ? Number(inchM[1]) : null, sub,
         desc: price ? '官方配置器标价 ' + price.toLocaleString('zh-CN') + ' 元' : '标配' + (sub ? '（' + sub + '）' : '') });
     } else if (code.startsWith('$MT3') && o.lexicon_specs) {
       const ls = o.lexicon_specs || {};
@@ -209,12 +219,19 @@ export const OFFICIAL = {
   if (CHECK_ONLY) {
     const old = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
     const names = (re) => [...old.matchAll(re)].map((m) => m[1]);
-    const oldPaints = names(/name: '([^']*车漆)'/g);
-    const newPaints = colors.map((c) => c.name);
-    const gone = oldPaints.filter((n) => !newPaints.includes(n));
-    const added = newPaints.filter((n) => !oldPaints.includes(n));
-    console.log('\n--check：车漆新增 ' + (added.join('、') || '无') + '；官方已下架 ' + (gone.join('、') || '无'));
-    console.log('（未写文件）');
+    // 生成的 official.js 用 JSON.stringify（双引号），取名正则要跟生成格式一致
+    const diff = (label, oldNames, newNames) => {
+      const gone = oldNames.filter((n) => !newNames.includes(n));
+      const added = newNames.filter((n) => !oldNames.includes(n));
+      console.log('--check：' + label + (added.length || gone.length ? ' 有变化' : ' 无变化') +
+        ' → 新增 ' + (added.join('、') || '无') + '；官方已下架 ' + (gone.join('、') || '无'));
+      return added.length + gone.length;
+    };
+    let changed = 0;
+    changed += diff('车漆', names(/"name": "([^"]*车漆)"/g), colors.map((c) => c.name));
+    changed += diff('轮毂', names(/"name": "([^"]*轮毂)"/g), wheels.map((w) => w.name));
+    changed += diff('版本', names(/"name": "([^"]*版)"/g), versions.map((v) => v.name));
+    console.log(changed ? '（--check 发现官方数据有更新，未写文件）' : '（--check：与仓库内数据一致，未写文件）');
     return;
   }
   fs.writeFileSync(OUT, out);

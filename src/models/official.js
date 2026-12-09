@@ -2,7 +2,7 @@
 //
 // 本文件由 scripts/fetch-official-config.mjs 从特斯拉官网配置器抓取生成，**不要手改**：
 //   npm run fetch:official
-// 抓取时间：2026-12-09T07:43:42.838Z
+// 抓取时间：2026-12-09T08:06:34.950Z
 //
 // 数据来源：https://www.tesla.cn/model3/design
 //   配置器内嵌 JSON 的 Lexicon.m3 词典（80 个官方选项）
@@ -131,24 +131,33 @@ export const OFFICIAL = {
 
     wheels: [
       {
+            "id": "photon18",
             "name": "18 英寸光子轮毂",
             "kind": "pc",
             "image": "",
             "price": null,
+            "inch": 18,
+            "sub": "18 Inch",
             "desc": "标配（18 Inch）"
       },
       {
+            "id": "turbine19",
             "name": "19 英寸曲速轮毂",
             "kind": "pc",
             "image": "",
             "price": null,
+            "inch": 19,
+            "sub": "19 Inch Perf",
             "desc": "标配（19 Inch Perf）"
       },
       {
+            "id": "novum19",
             "name": "19 英寸深色新星轮毂",
             "kind": "pc",
             "image": "",
             "price": 6000,
+            "inch": 19,
+            "sub": "19 Inch",
             "desc": "官方配置器标价 6,000 元"
       }
 ],
@@ -467,7 +476,7 @@ export const OFFICIAL = {
     source: 'https://www.tesla.cn/model3/design',
     api: '',
     meta: {
-      fetchedAt: '2026-12-09T07:43:42.839Z',
+      fetchedAt: '2026-12-09T08:06:34.951Z',
       configVersion: 'Marketing CN 2026.Dec.04',
       optionCount: 80,
       viewCount: 20,
