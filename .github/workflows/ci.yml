@@ -14,10 +14,10 @@ jobs:
     name: 构建 + 模型体检
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
       - run: npm ci
       - run: npm run build
       - name: 打包产物体检
@@ -30,11 +30,12 @@ jobs:
   verify:
     name: 多视口回归验证
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
       - run: npm ci
       - name: 起本地服务
         run: |
@@ -43,13 +44,13 @@ jobs:
             curl -sf http://127.0.0.1:5207/ >/dev/null && break
             sleep 1
           done
-      - name: 7 视口 / 174 项断言
+      - name: 代表视口回归断言（CI 为软件渲染，只跑手机竖屏 + 笔电）
         env:
           CHROME: /usr/bin/google-chrome
         run: node scripts/verify-responsive.mjs --base=http://127.0.0.1:5207/ --out=/tmp/m3-shots
       - name: 失败时保留截图
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verify-shots
           path: /tmp/m3-shots
@@ -61,10 +62,10 @@ jobs:
     # 需要访问 tesla.cn；官网改版或网络不通时只提示，不阻塞合并
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
       - run: npm ci
       - name: 比对官网配置词典与仓库内快照
         run: node scripts/fetch-official-config.mjs --check

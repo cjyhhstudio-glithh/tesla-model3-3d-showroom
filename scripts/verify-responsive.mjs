@@ -57,7 +57,7 @@ const arg = (k, d) => {
 const BASE = arg('base', 'http://127.0.0.1:5207/');
 const OUT = arg('out', '/tmp/p7-shots');
 
-const VIEWPORTS = [
+const FULL_VIEWPORTS = [
   { name: '01-手机竖屏', w: 390, h: 844, dpr: 3, mobile: true, touch: true },
   { name: '02-手机横屏', w: 844, h: 390, dpr: 3, mobile: true, touch: true },
   { name: '03-平板竖屏', w: 820, h: 1180, dpr: 2, mobile: true, touch: true },
@@ -66,6 +66,13 @@ const VIEWPORTS = [
   { name: '06-1080p', w: 1920, h: 1080, dpr: 1 },
   { name: '07-2560p', w: 2560, h: 1440, dpr: 1 },
 ];
+// CI 上没有 GPU，走的是 swiftshader 纯软件渲染，7 个视口全跑要十几分钟；
+// 所以 CI 只跑「手机竖屏 + 笔电」两个代表视口，完整 7 视口在本地跑（README 有说明）。
+const CI_QUICK = !!process.env.CI && process.env.CI !== 'false';
+const VIEWPORTS = CI_QUICK
+  ? FULL_VIEWPORTS.filter((v) => v.name === '01-手机竖屏' || v.name === '05-笔电')
+  : FULL_VIEWPORTS;
+if (CI_QUICK) console.log('CI 模式：只跑 ' + VIEWPORTS.map((v) => v.name).join(' / ') + '（软件渲染，完整 7 视口请在本地跑）');
 
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -80,6 +87,7 @@ const browser = await puppeteer.launch({
   headless: 'new',
   args: [
     '--no-sandbox',
+    '--disable-dev-shm-usage',
     '--enable-unsafe-swiftshader',
     '--use-gl=angle',
     '--enable-webgl',

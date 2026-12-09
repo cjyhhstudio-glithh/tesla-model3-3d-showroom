@@ -239,7 +239,7 @@ Fleet API 的协议范围限定为「与 Product Data 交互」，车型页与�
 
 | 工作流 | 作用 |
 |---|---|
-| `ci.yml` | 构建 + 模型体检 + **7 视口 174 项回归断言** + 官方配置数据是否过期探针 |
+| `ci.yml` | 构建 + 模型体检 + 多视口回归断言 + 官方配置数据是否过期探针 |
 | `pages.yml` | 每次推 main 自动构建 `dist/` 并发布到 GitHub Pages |
 
 本地复现 CI 的浏览器验证需要本机装有 Google Chrome：
@@ -251,6 +251,21 @@ node scripts/verify-responsive.mjs --base=http://127.0.0.1:5207/ --out=/tmp/m3-s
 ```
 
 > `official-data` 那个 job 需要访问 tesla.cn，官网改版或网络不通时只提示、不阻塞合并。
+
+### 维护提示：改 `.github/workflows/` 需要 `workflow` 权限
+
+GitHub 规定：**OAuth token 没有 `workflow` scope 时不能创建或更新 `.github/workflows/` 下的文件**，
+普通 `git push` 会被服务端拒绝，报 `refusing to allow an OAuth App to create or update workflow`。
+所以改工作流时有两条路：
+
+1. 给属主账号的 token 补 scope：`gh auth refresh -h github.com -u <账号> -s workflow`（需要浏览器里授权一次）；
+2. 用另一个已带 `workflow` scope 的账号推（需先被加为仓库协作者，推完可撤销）。
+
+只改 `src/`、`scripts/`、`README.md` 等普通文件不受影响，属主 token 直接 `git push` 即可。
+
+> CI 上没有 GPU，走的是 swiftshader 纯软件渲染，7 个视口全跑要十几分钟，
+> 所以 `scripts/verify-responsive.mjs` 在 `CI=true` 时只跑「手机竖屏 + 笔电」两个代表视口（52 项断言）；
+> 完整的 7 视口 174 项断言请在本地跑（有 GPU，3–4 分钟）。
 
 ---
 
