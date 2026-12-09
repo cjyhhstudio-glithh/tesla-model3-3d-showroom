@@ -3,6 +3,8 @@
 [![MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![model](https://img.shields.io/badge/3D_model-CC--BY--4.0-blue.svg)](ATTRIBUTION.md)
 [![three](https://img.shields.io/badge/three.js-r187-black.svg)](https://threejs.org/)
+[![CI](https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom/actions/workflows/ci.yml/badge.svg)](https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom/actions/workflows/ci.yml)
+[![Pages](https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom/actions/workflows/pages.yml/badge.svg)](https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom/actions/workflows/pages.yml)
 
 > **「同代码换车型」**：本工程来自开源项目
 > [小鹏 P7 · MONA M03 · 3D 车型可视化](https://github.com/cjyhhstudio-glithh/xpeng-p7-simulation)（MIT）。
@@ -134,7 +136,9 @@ model3: {
   （导航 / 音乐 / 设置等），音乐音轨由 WebAudio 程序合成，仓库不含任何音频文件
 - **结构演示**：透视 / 剖切 / 爆炸分解到底盘，电池包位置与容量可视化
 - **座舱健康**：传感器场（概念演示）与座舱空气净化气流叠加显示
-- **配色**：外观车漆 + 内饰主题实时切换
+- **配色**：官方 6 色车漆（按漆面类型给不同金属度 / 粗糙度）+ 内饰主题 + **官方 3 款轮毂**实时切换
+- **官方机位**：左栏「官方机位」页签列出官网配置器的 **20 个官方机位**（外景 / 侧视 / 轮毂特写 / 内饰 / 座舱），点一下相机就过去
+- **车外空气质量接实测**：座舱空气面板的车外 PM2.5 取 Open-Meteo 实时数据（可切城市），取不到时回退模拟值并在面板上标注
 - **热点**：车身热点标注，点击展开说明
 - **自动导览 / 截图 / 全屏**，多视口响应式（手机 / 平板 / 笔电 / 展厅大屏）
 
@@ -151,7 +155,9 @@ src/
   models/
     index.js         车型定义（几何映射 + 配色 + 锚点）  ← 换车改这里
     specs.js         规格参数与 3D 热点
-    official.js      官方在售版本 / 配色 / 选装
+    official.js      官方在售版本 / 配色 / 轮毂 / 选装 / 20 个官方机位（脚本生成，勿手改）
+  data/
+    airquality.js    车外空气质量实测（Open-Meteo，免费无需 key）
   ui/                顶栏、左右面板、体验公告
 scripts/
   serve.mjs          零依赖静态服务器
@@ -187,6 +193,64 @@ Fleet API 的协议范围限定为「与 Product Data 交互」，车型页与�
 
 > 官方色卡 PNG 与图标版权归 Tesla, Inc. 所有，**不随仓库分发**；仓库里只保留从色卡采样得到的
 > 十六进制颜色（作为 3D 上色近似）。`--check` 模式会在官方新增/下架选项时给出提示。
+
+---
+
+### 20 个官方机位已经接进 3D 里
+
+词典里的 20 个机位（`STUD_3QTR` / `RIMCLOSEUP` / `INTERIOR_ROW1` …）在左栏「官方机位」页签逐个列出，
+点一下相机就切过去：
+
+- 外景类（`STUD_3QTR` / `FRONT34` / `SIDE` / `REAR34` …）→ 复用前 45° / 侧面 / 后 45° 取景
+- 轮毂特写类（`RIMCLOSEUP` / `STUD_WHEEL` …）→ 新增的固定机位，按真实轮心求解
+- 内饰类（`INTERIOR` / `STUD_DRIVER` / `INTERIOR_ROW2` …）→ 复用主驾 / 后排 / 内饰全景机位
+
+**官方只提供机位 key、英文标签与该机位可调的配置分组，没有公开相机变换**，
+所以这些机位的取景是本工程自拟的，UI 里也照实写明。机位数量与名称本身来自官网，是实时的。
+
+### 官方 3 款轮毂在 3D 上真的不一样
+
+官方词典 WHEELS 组有 3 款轮毂：18 英寸光子（标配）、19 英寸曲速（标配）、19 英寸深色新星（¥6,000）。
+社区模型只有一套轮毂几何，所以差异化做在**轮毂面材质 + 中心盖**上：
+
+| 官方轮毂 | 轮毂面 | 中心盖 |
+|---|---|---|
+| 18 英寸光子 | 亮银拉丝（metalness 0.58 / roughness 0.33） | 亮银 |
+| 19 英寸曲速 | 石墨灰金属（0.90 / 0.29） | 深灰 |
+| 19 英寸深色新星 | 哑光近黑（0.44 / 0.62） | 哑光黑 |
+
+轮辋直径差（18″ / 19″）**没有**做几何缩放：本模型的轮胎与轮毂面是同一套整体网格，
+缩放会让轮辋与胎壁错位、离地间隙失真，因此只做质感差异，英寸数写在文案里。
+
+### 真实数据：车外空气质量
+
+座舱空气面板的**车外 PM2.5 取 Open-Meteo Air Quality API 的实测值**（免费、无需 key、开放跨域），
+可选上海 / 北京 / 杭州 / 深圳 / 广州 / 成都。面板上会标出城市、观测时间与来源；
+取不到时自动回退模拟值并把失败原因写出来，不会拿模拟值冒充实测。
+
+> 口径说明：Open-Meteo 是 CAMS 大气模型 + 地面观测再分析，**不是特斯拉官方数据**，也不是本机传感器读数；
+> 车内 PM2.5 仍是模拟值（座舱内没有可读传感器），由净化动画收敛。
+
+---
+
+## 开源与自动化
+
+仓库自带两条 GitHub Actions：
+
+| 工作流 | 作用 |
+|---|---|
+| `ci.yml` | 构建 + 模型体检 + **7 视口 174 项回归断言** + 官方配置数据是否过期探针 |
+| `pages.yml` | 每次推 main 自动构建 `dist/` 并发布到 GitHub Pages |
+
+本地复现 CI 的浏览器验证需要本机装有 Google Chrome：
+
+```bash
+npm install
+node scripts/serve.mjs 5207 &
+node scripts/verify-responsive.mjs --base=http://127.0.0.1:5207/ --out=/tmp/m3-shots
+```
+
+> `official-data` 那个 job 需要访问 tesla.cn，官网改版或网络不通时只提示、不阻塞合并。
 
 ---
 
