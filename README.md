@@ -35,6 +35,13 @@ npm run build                   # 输出 dist/（单文件 app.js + 3D 模型）
 node scripts/serve.mjs 5174 dist
 ```
 
+抓取**官方配置数据**（官网配置器内嵌词典 → 官方在售版本 / 车漆 / 内饰 / 轮毂 / 选装 / 每个版本的官方续航与加速）：
+
+```bash
+npm run fetch:official              # 抓取并生成 src/models/official.js
+npm run fetch:official -- --check   # 只比对差异，不写文件
+```
+
 多视口回归验证（7 个视口、174 项断言，需要本机装有 Google Chrome）：
 
 ```bash
@@ -151,11 +158,35 @@ scripts/
   build.mjs          生产构建（esbuild 打包 → dist/）
   inspect-glb.mjs    GLB 解剖（节点树 / 材质 / 贴图）
   prep-tesla-glb.mjs 模型加工：删徽标 + 拆车轮 + 贴图降采样 + Draco
+  fetch-official-config.mjs 抓取官网配置器内嵌词典，生成 official.js
   shot.mjs         单张快速截图（无头 Chrome + 回传控制台报错）
   verify-responsive.mjs  多视口回归验证
 vendor/three/        three.js r187（运行时零依赖）
 assets/models/tesla/ 3D 模型（CC BY 4.0）
 ```
+
+---
+
+## 官方配置数据（唯一真正可调用的「官方组件库」）
+
+**特斯拉官方没有任何可调用的 3D 车辆组件库**：`developer.tesla.com` 全站在登录墙后，
+Fleet API 的协议范围限定为「与 Product Data 交互」，车型页与配置器页实测 **0 个 `<canvas>`、
+0 个 .glb/.gltf/.usdz 引用** —— 官方配置器是切换预渲染图。
+
+但**配置器页面里内嵌了一份机器可读的官方词典**（`const dataJson`），里面是真正的官方组件数据：
+
+| 内容 | 规模 |
+|---|---|
+| 官方选项（车漆 / 内饰 / 轮毂 / 版本 / 选装），带官方定价与分组 | **80 项** |
+| 每个在售版本的官方规格（续航 / 0–100 / 极速） | 4 个版本 |
+| 官方机位清单（外景 / 内饰 / 轮毂特写 / 座舱视角） | **20 个** |
+
+本工程用 `scripts/fetch-official-config.mjs` **直接抓这份词典**生成 `src/models/official.js`，
+右侧「官方配置」页签与左侧参数页签显示的都是抓回来的实时数据，不是手抄的快照。
+配置器改了价格或下架某个车漆，重跑一次脚本就能跟上。
+
+> 官方色卡 PNG 与图标版权归 Tesla, Inc. 所有，**不随仓库分发**；仓库里只保留从色卡采样得到的
+> 十六进制颜色（作为 3D 上色近似）。`--check` 模式会在官方新增/下架选项时给出提示。
 
 ---
 

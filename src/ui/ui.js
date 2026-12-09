@@ -263,7 +263,13 @@ export class UI {
     const officialPane =
       '<div class="tabpane" data-pane="official">' +
       '<div class="sub-title" style="margin-top:4px">官方在售版本</div>' +
-      '<div class="offlist">' + (off.versions || []).map((v) => '<div><span>' + esc(v.name) + '</span><b>¥' + (v.price / 10000).toFixed(2) + ' 万</b></div>').join('') + '</div>' +
+      '<div class="offlist">' + (off.versions || []).map((v) => {
+        // 每个版本的官方规格直接来自官网词典的 lexicon_specs（续航 / 0-100 / 极速）
+        const t = (off.trims || []).find((x) => x.price === v.price);
+        const spec = t ? [t.range, t.accel ? '0–100 ' + t.accel : '', t.topspeed].filter(Boolean).join(' · ') : '';
+        const money = typeof v.price === 'number' ? '¥' + (v.price / 10000).toFixed(2) + ' 万' : '标配';
+        return '<div><span>' + esc(v.name) + (spec ? '<i>' + esc(spec) + '</i>' : '') + '</span><b>' + money + '</b></div>';
+      }).join('') + '</div>' +
       offSec('官方外观配色', off.colors) +
       offSec('官方内饰', (off.interiors || []).filter((o) => o.kind === 'pc')) +
       offSec('官方轮毂', off.wheels) +

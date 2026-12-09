@@ -27,6 +27,7 @@
     "start": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "prep:tesla": "node scripts/prep-tesla-glb.mjs",
+    "fetch:official": "node scripts/fetch-official-config.mjs",
     "verify": "node scripts/verify-responsive.mjs"
   },
   "dependencies": {
