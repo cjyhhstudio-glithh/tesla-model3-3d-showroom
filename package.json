@@ -1,0 +1,43 @@
+{
+  "name": "tesla-model3-3d",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "特斯拉 Model 3 · 3D 结构可视化 · 座舱交互演示（three.js，MIT 开源）",
+  "license": "MIT",
+  "keywords": [
+    "three.js",
+    "webgl",
+    "3d",
+    "tesla",
+    "model3",
+    "car",
+    "visualization",
+    "gltf"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom.git"
+  },
+  "homepage": "https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom#readme",
+  "bugs": {
+    "url": "https://github.com/cjyhhstudio-glithh/tesla-model3-3d-showroom/issues"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "prep:tesla": "node scripts/prep-tesla-glb.mjs",
+    "verify": "node scripts/verify-responsive.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "draco3dgltf": "^1.5.9",
+    "sharp": "^0.34.4"
+  }
+}

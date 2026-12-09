@@ -1,0 +1,31 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 3D 模型 —— Sketchfab《Tesla 2018 Model 3》by Ameer Studio，CC BY 4.0，
+# 允许再分发，署名见 ATTRIBUTION.md，因此加工后的模型随仓库入库。
+# 原始未加工导出件体积大（16MB+），只留本地，不入库：
+assets/models/tesla/source/
+
+# 特斯拉官方色板图标与官网同款 HDR 环境光 —— 版权归 Tesla, Inc. 所有，不随仓库分发。
+assets/official/
+assets/hdr/
+
+# 研究用目录（GLB 体检报告 / 原始素材 / 验证截图）
+dev/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# EdgeOne CLI 本地凭据
+.edgeone/
+
+# 本地临时
+*.log
+tmp/
+
+# Tencent Cloud EdgeOne
+.env
+.edgeone/*
+.tef_dist/*
