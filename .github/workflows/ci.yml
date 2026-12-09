@@ -31,6 +31,9 @@ jobs:
     name: 多视口回归验证
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # CI runner 没有 GPU，浏览器回归走纯软件渲染要十几分钟，
+    # 所以 push 时不跑（保持 CI 快），PR 与手动触发时才跑。
+    if: github.event_name != 'push'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

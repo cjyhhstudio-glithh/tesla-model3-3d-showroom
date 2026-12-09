@@ -69,10 +69,12 @@ const FULL_VIEWPORTS = [
 // CI 上没有 GPU，走的是 swiftshader 纯软件渲染，7 个视口全跑要十几分钟；
 // 所以 CI 只跑「手机竖屏 + 笔电」两个代表视口，完整 7 视口在本地跑（README 有说明）。
 const CI_QUICK = !!process.env.CI && process.env.CI !== 'false';
+// CI 上没有 GPU，走 swiftshader 纯软件渲染，像素量直接决定耗时，
+// 所以 CI 下只跑两个代表视口并把 dpr 压到 1（本地跑完整 7 视口 + 原始 dpr）。
 const VIEWPORTS = CI_QUICK
-  ? FULL_VIEWPORTS.filter((v) => v.name === '01-手机竖屏' || v.name === '05-笔电')
+  ? FULL_VIEWPORTS.filter((v) => v.name === '01-手机竖屏' || v.name === '05-笔电').map((v) => ({ ...v, dpr: 1 }))
   : FULL_VIEWPORTS;
-if (CI_QUICK) console.log('CI 模式：只跑 ' + VIEWPORTS.map((v) => v.name).join(' / ') + '（软件渲染，完整 7 视口请在本地跑）');
+if (CI_QUICK) console.log('CI 模式：只跑 ' + VIEWPORTS.map((v) => v.name).join(' / ') + '（软件渲染，dpr=1；完整 7 视口请在本地跑）');
 
 fs.mkdirSync(OUT, { recursive: true });
 

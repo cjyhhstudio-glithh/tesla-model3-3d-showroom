@@ -263,8 +263,9 @@ GitHub 规定：**OAuth token 没有 `workflow` scope 时不能创建或更新 `
 
 只改 `src/`、`scripts/`、`README.md` 等普通文件不受影响，属主 token 直接 `git push` 即可。
 
-> CI 上没有 GPU，走的是 swiftshader 纯软件渲染，7 个视口全跑要十几分钟，
-> 所以 `scripts/verify-responsive.mjs` 在 `CI=true` 时只跑「手机竖屏 + 笔电」两个代表视口（52 项断言）；
+> CI 上没有 GPU，走的是 swiftshader 纯软件渲染，浏览器回归要十几分钟，
+> 所以 `ci.yml` 的回归作业在 **push 时不跑**（PR 与手动触发才跑），且 `scripts/verify-responsive.mjs`
+> 在 `CI=true` 时只跑「手机竖屏 + 笔电」两个代表视口并把 dpr 压到 1；
 > 完整的 7 视口 174 项断言请在本地跑（有 GPU，3–4 分钟）。
 
 ---
